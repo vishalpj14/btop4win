@@ -7,9 +7,9 @@ There is nothing to set up. No Spotify login, API key or Premium is needed, the 
 
 1. Download `btop4win-spotify-x64.zip` from the [releases](https://github.com/vishalpj14/btop4win/releases) and extract it.
 2. Play something in the Spotify app.
-3. Run `btop4win.exe`, preferably in Windows Terminal.
+3. Run `btop-spotify.exe`, preferably in Windows Terminal.
 
-Press `5` to hide or show the box. If a song does not show up, run `btop4win.exe --spotify` to see what was found.
+Press `5` to hide or show the box. If a song does not show up, run `btop-spotify.exe --spotify` to see what was found.
 
 Good to know:
 
