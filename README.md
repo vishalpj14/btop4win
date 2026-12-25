@@ -1,3 +1,32 @@
+# btop4win with Spotify
+
+An unofficial fork of [btop4win](https://github.com/aristocratos/btop4win) with a box that shows what Spotify is
+playing on the same computer: song, artist, album, play time and live lyrics, in the colors of the album cover.
+
+There is nothing to set up. No Spotify login, API key or Premium is needed, the song comes from Windows itself.
+
+1. Download `btop4win-spotify-x64.zip` from the [releases](https://github.com/vishalpj14/btop4win/releases) and extract it.
+2. Play something in the Spotify app.
+3. Run `btop4win.exe`, preferably in Windows Terminal.
+
+Press `5` to hide or show the box. If a song does not show up, run `btop4win.exe --spotify` to see what was found.
+
+Good to know:
+
+* Needs 64-bit Windows 10 version 1809 or later, and the Spotify desktop or Microsoft Store app. The web player is not supported.
+* Lyrics come from [LRCLIB](https://lrclib.net), which gets the title, artist, album and length of each song you play while
+  the box is shown. Songs without synced lyrics only show the song.
+* This is the version without GPU and CPU temperature monitoring.
+* The program is not signed, so Windows can warn about it the first time.
+* The Spotify code was written with AI (Claude). Please report problems with this fork here, not to the btop4win project.
+* For Linux see [btop with Spotify](https://github.com/vishalpj14/btop).
+
+To build it, install Visual Studio 2022 with "Desktop development with C++" and run `packaging\package.ps1`.
+
+The original README follows.
+
+---
+
 # ![btop++](Img/logo.png)
 
 ![Windows](https://img.shields.io/badge/-Windows-red?logo=windows)

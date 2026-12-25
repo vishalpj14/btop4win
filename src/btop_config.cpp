@@ -84,7 +84,7 @@ namespace Config {
 
 		{"graph_symbol_proc", 	"# Graph symbol to use for graphs in cpu box, \"default\", \"braille\", \"block\" or \"tty\"."},
 
-		{"shown_boxes", 		"#* Manually set which boxes to show. Available values are \"cpu mem net proc\", separate values with whitespace."},
+		{"shown_boxes", 		"#* Manually set which boxes to show. Available values are \"cpu mem net proc spotify\", separate values with whitespace."},
 
 		{"update_ms", 			"#* Update time in milliseconds, recommended 2000 ms or above for better sample times for graphs."},
 
@@ -185,7 +185,7 @@ namespace Config {
 
 	unordered_flat_map<string, string> strings = {
 		{"color_theme", "Default"},
-		{"shown_boxes", "cpu mem net proc"},
+		{"shown_boxes", "cpu mem net proc spotify"},
 		{"graph_symbol", "tty"},
 		{"presets", "cpu:1:default,proc:0:default cpu:0:default,mem:0:default,net:0:default cpu:0:block,net:0:tty"},
 		{"graph_symbol_cpu", "default"},
@@ -295,7 +295,7 @@ namespace Config {
 				return false;
 			}
 			for (int y = 0; const auto& box : ssplit(preset, ',')) {
-				if (++y > 4) {
+				if (++y > 5) {
 					validError = "Too many boxes entered for preset!";
 					return false;
 				}
@@ -304,7 +304,7 @@ namespace Config {
 					validError = "Malformatted preset in config value presets!";
 					return false;
 				}
-				if (not is_in(vals.at(0), "cpu", "mem", "net", "proc")) {
+				if (not is_in(vals.at(0), "cpu", "mem", "net", "proc", "spotify")) {
 					validError = "Invalid box name in config value presets!";
 					return false;
 				}
@@ -344,7 +344,7 @@ namespace Config {
 			if (vals.at(0) == "cpu") set("cpu_bottom", (vals.at(1) == "0" ? false : true));
 			else if (vals.at(0) == "mem") set("mem_below_net", (vals.at(1) == "0" ? false : true));
 			else if (vals.at(0) == "proc") set("proc_left", (vals.at(1) == "0" ? false : true));
-			set("graph_symbol_" + vals.at(0), vals.at(2));
+			if (vals.at(0) != "spotify") set("graph_symbol_" + vals.at(0), vals.at(2));
 		}
 
 		if (check_boxes(boxes)) set("shown_boxes", boxes);

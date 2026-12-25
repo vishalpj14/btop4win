@@ -383,6 +383,7 @@
     <ClCompile Include="src\btop_draw.cpp" />
     <ClCompile Include="src\btop_input.cpp" />
     <ClCompile Include="src\btop_menu.cpp" />
+    <ClCompile Include="src\btop_spotify.cpp" />
     <ClCompile Include="src\btop_theme.cpp" />
     <ClCompile Include="src\btop_tools.cpp" />
   </ItemGroup>

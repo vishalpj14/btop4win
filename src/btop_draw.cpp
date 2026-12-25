@@ -531,13 +531,13 @@ namespace Cpu {
 			Input::mouse_mappings["+"] = {button_y, x + width - 5, 1, 2};
 
 			//? Graphs & meters
-			graph_upper = Draw::Graph{x + width - b_width - 3, graph_up_height, "cpu", cpu.cpu_percent.at(graph_up_field), graph_symbol, false, true};
+			graph_upper = Draw::Graph{width - b_width - 2, graph_up_height, "cpu", cpu.cpu_percent.at(graph_up_field), graph_symbol, false, true};
 			cpu_meter = Draw::Meter{b_width - (show_temps ? 23 - (b_column_size <= 1 and b_columns == 1 ? 6 : 0) : 11), "cpu"};
 			if (show_gpu) {
 				gpu_meter = Draw::Meter{ b_width - 23 - (b_column_size <= 1 and b_columns == 1 ? 6 : 0), "cpu" };
 			}
 			if (not single_graph)
-				graph_lower = Draw::Graph{x + width - b_width - 3, graph_low_height, "cpu", cpu.cpu_percent.at(graph_lo_field), graph_symbol, Config::getB("cpu_invert_lower"), true};
+				graph_lower = Draw::Graph{width - b_width - 2, graph_low_height, "cpu", cpu.cpu_percent.at(graph_lo_field), graph_symbol, Config::getB("cpu_invert_lower"), true};
 			if (mid_line) {
 				auto upper_text = (graph_up_field == "total" and graph_lo_field == "gpu" ? "cpu"s : graph_up_field);
 				out += Mv::to(y + graph_up_height + 1, x) + Fx::ub + Theme::c("cpu_box") + Symbols::div_left + Theme::c("div_line")
@@ -1621,7 +1621,7 @@ namespace Draw {
 	void calcSizes() {
 		atomic_wait(Runner::active);
 		Config::unlock();
-		auto& boxes = Config::getS("shown_boxes");
+		auto boxes = Config::getS("shown_boxes");
 		auto& cpu_bottom = Config::getB("cpu_bottom");
 		auto& cpu_wide = Config::getB("cpu_wide");
 		auto& mem_below_net = Config::getB("mem_below_net");
@@ -1631,6 +1631,7 @@ namespace Draw {
 		Mem::box.clear();
 		Net::box.clear();
 		Proc::box.clear();
+		Spotify::box.clear();
 		Global::clock.clear();
 		Global::overlay.clear();
 		Runner::pause_output = false;
@@ -1647,6 +1648,17 @@ namespace Draw {
 		Cpu::height = Mem::height = Net::height = Proc::height = 0;
 		Cpu::redraw = Mem::redraw = Net::redraw = Proc::redraw = true;
 
+		//* The spotify box goes to the left of cpu if there is room, else below mem and net if they share the width
+		//* with proc, else below all boxes
+		Spotify::shown = s_contains(boxes, "spotify");
+		const int corner_width = Spotify::corner_width(boxes);
+		if (Spotify::shown) boxes = s_replace(boxes, "spotify", "");
+		const bool spotify_below = Spotify::shown and corner_width == 0;
+		const int term_height = Term::height - (spotify_below ? Spotify::min_height : 0);
+		const bool spotify_column = spotify_below and s_contains(boxes, "proc") and (s_contains(boxes, "mem") or s_contains(boxes, "net"));
+		//? Height available to boxes that are not above or below the spotify box
+		const int full_height = spotify_column ? (int)Term::height : term_height;
+
 		Cpu::shown = s_contains(boxes, "cpu");
 		Mem::shown = s_contains(boxes, "mem");
 		Net::shown = s_contains(boxes, "net");
@@ -1656,10 +1668,10 @@ namespace Draw {
 		if (Cpu::shown) {
 			using namespace Cpu;
 			const bool show_gpu = (Config::getB("show_gpu") and has_gpu);
-			width = round((double)Term::width * (Proc::shown and not cpu_wide ? width_p : 100) / 100);
-			height = max(8, (int)ceil((double)Term::height * (trim(boxes) == "cpu" ? 100 : height_p) / 100));
-			x = 1;
-			y = cpu_bottom ? Term::height - height + 1 : 1;
+			width = round((double)Term::width * (Proc::shown and not cpu_wide ? width_p : 100) / 100) - corner_width;
+			height = max(8, (int)ceil((double)term_height * (trim(boxes) == "cpu" ? 100 : height_p) / 100));
+			x = corner_width + 1;
+			y = cpu_bottom ? full_height - height + 1 : 1;
 
 			b_columns = max(1, (int)ceil((double)(Shared::coreCount + 1) / (height - 5 - (show_gpu ? 1 : 0))));
 			if (b_columns * 33 < width - (width / 3)) {
@@ -1699,11 +1711,11 @@ namespace Draw {
 			const bool has_gpu = (Cpu::has_gpu and Config::getB("show_gpu"));
 
 			width = round((double)Term::width * (Proc::shown ? width_p : 100) / 100);
-			height = ceil((double)Term::height * (100 - Cpu::height_p * Cpu::shown - Net::height_p * Net::shown) / 100) + 1;
-			if (height + Cpu::height > Term::height) height = Term::height - Cpu::height;
+			height = ceil((double)term_height * (100 - Cpu::height_p * Cpu::shown - Net::height_p * Net::shown) / 100) + 1;
+			if (height + Cpu::height > term_height) height = term_height - Cpu::height;
 			x = (proc_left and Proc::shown) ? Term::width - width + 1: 1;
 			if (mem_below_net and Net::shown)
-				y = Term::height - height + 1 - (cpu_bottom ? Cpu::height : 0);
+				y = term_height - height + 1 - (cpu_bottom ? Cpu::height : 0);
 			else
 				y = cpu_bottom ? 1 : Cpu::height + 1;
 
@@ -1754,12 +1766,12 @@ namespace Draw {
 		if (Net::shown) {
 			using namespace Net;
 			width = round((double)Term::width * (Proc::shown ? width_p : 100) / 100);
-			height = Term::height - Cpu::height - Mem::height;
+			height = term_height - Cpu::height - Mem::height;
 			x = (proc_left and Proc::shown) ? Term::width - width + 1 : 1;
 			if (mem_below_net and Mem::shown)
 				y = cpu_bottom ? 1 : Cpu::height + 1;
 			else
-				y = Term::height - height + 1 - (cpu_bottom ? Cpu::height : 0);
+				y = term_height - height + 1 - (cpu_bottom ? Cpu::height : 0);
 
 			b_width = (width > 45) ? 27 : 19;
 			b_height = (height > 10) ? 9 : height - 2;
@@ -1776,11 +1788,30 @@ namespace Draw {
 		if (Proc::shown) {
 			using namespace Proc;
 			width = Term::width - (Mem::shown ? Mem::width : (Net::shown ? Net::width : 0));
-			height = Term::height - (cpu_wide ? Cpu::height : 0);
+			height = full_height - (cpu_wide ? Cpu::height : 0);
 			x = proc_left ? 1 : Term::width - width + 1;
 			y = (cpu_bottom and Cpu::shown or not cpu_wide) ? 1 : Cpu::height + 1;
 			select_max = height - 3;
 			box = createBox(x, y, width, height, Theme::c("proc_box"), true, "proc", "", 4);
+		}
+
+		//* Calculate and draw spotify box outlines
+		if (Spotify::shown) {
+			using namespace Spotify;
+			redraw = true;
+			if (corner_width > 0) {
+				x = 1;
+				y = Cpu::y;
+				width = corner_width;
+				height = Cpu::height;
+			}
+			else {
+				width = Term::width - (spotify_column ? Proc::width : 0);
+				height = min_height;
+				x = (spotify_column and proc_left) ? Term::width - width + 1 : 1;
+				y = term_height + 1 - (spotify_column and cpu_bottom ? Cpu::height : 0);
+			}
+			box = createBox(x, y, width, height, Theme::c("cpu_box"), true, title(Theme::c("hi_fg")));
 		}
 	}
 }

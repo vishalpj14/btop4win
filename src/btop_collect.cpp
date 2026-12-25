@@ -40,7 +40,6 @@ tab-size = 4
 #pragma comment( lib, "ntdll.lib" )
 #include <Pdh.h>
 #pragma comment( lib, "Pdh.lib" )
-#include <atlstr.h>
 #include <tlhelp32.h>
 #include <Psapi.h>
 #pragma comment( lib, "Psapi.lib")
@@ -1110,7 +1109,7 @@ namespace Cpu {
 			wchar_t cpuName[255];
 			DWORD BufSize = sizeof(cpuName);
 			if (RegQueryValueEx(hKey, L"ProcessorNameString", NULL, NULL, (LPBYTE)cpuName, &BufSize) == ERROR_SUCCESS) {
-				name = string(CW2A(cpuName));
+				name = bstr2str(_bstr_t(cpuName));
 			}
 		}
 

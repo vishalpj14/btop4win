@@ -207,12 +207,13 @@ namespace Input {
 					Menu::show(Menu::Menus::Options);
 					return;
 				}
-				else if (is_in(key, "1", "2", "3", "4")) {
+				else if (is_in(key, "1", "2", "3", "4", "5")) {
 					atomic_wait(Runner::active);
 					Config::current_preset = -1;
-					static const array<string, 4> boxes = {"cpu", "mem", "net", "proc"};
+					static const array<string, 5> boxes = {"cpu", "mem", "net", "proc", "spotify"};
 					Config::toggle_box(boxes.at(std::stoi(key) - 1));
 					Draw::calcSizes();
+					Draw::update_clock(true);
 					Runner::run("all", false, true);
 					return;
 				}

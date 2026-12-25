@@ -86,6 +86,12 @@ namespace Term {
 		if (proc) height += Proc::min_height;
 		else height += (mem ? Mem::min_height : 0) + (net ? Net::min_height : 0);
 
+		//? No extra height is needed when the spotify box fits beside the cpu box
+		if (boxes.find("spotify") != string::npos and Spotify::corner_width(boxes) == 0) {
+			height += Spotify::min_height;
+			if (width < Spotify::min_width) width = Spotify::min_width;
+		}
+
 		return { width, height };
 	}
 

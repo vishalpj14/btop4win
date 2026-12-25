@@ -78,7 +78,7 @@ namespace Shared {
 
 namespace Cpu {
 	extern string box;
-	extern int x, y, width, height, min_width, min_height;
+	extern int x, y, width, height, min_width, min_height, width_p;
 	extern bool shown, redraw, got_sensors, cpu_temp_only, has_battery;
 	extern string cpuName, cpuHz;
 	extern vector<string> available_fields;
@@ -166,6 +166,27 @@ namespace Mem {
 
 	//* Draw contents of mem box using <mem> as source
 	string draw(const mem_info& mem, const bool force_redraw=false, const bool data_same=false);
+}
+
+namespace Spotify {
+	constexpr int min_width = 36, min_height = 5;
+
+	extern string box;
+	extern int x, y, width, height;
+	extern bool redraw;
+	extern atomic<bool> shown;
+
+	//* Width of the box when it is placed to the left of the cpu box, 0 if there is no room for that
+	int corner_width(const string& boxes);
+
+	//* Title of the box with the number that toggles it
+	string title(const string& number_color);
+
+	//* Draw contents of spotify box
+	string draw(const bool force_redraw=false);
+
+	//* Print what is playing, used for troubleshooting
+	void check();
 }
 
 namespace Net {

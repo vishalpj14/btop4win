@@ -95,6 +95,7 @@ void argumentParser(const int& argc, char **argv) {
 					<< "  -t, --tty_on          force (ON) tty mode, max 16 colors and tty friendly graph symbols\n"
 					<< "  +t, --tty_off         force (OFF) tty mode\n"
 					<< "  -p, --preset <id>     start with preset, integer value between 0-9\n"
+					<< "  --spotify             show what is found about the song playing in Spotify and exit\n"
 					<< "  --debug               start in DEBUG mode: shows microsecond timer for information collect\n"
 					<< "                        and screen draw functions and sets loglevel to DEBUG\n"
 					<< endl;
@@ -103,6 +104,10 @@ void argumentParser(const int& argc, char **argv) {
 		else if (is_in(argument, "-v", "--version")) {
 			cout << "btop4win version: " << Global::Version << endl;
 			exit(0);
+		}
+		else if (argument == "--spotify") {
+			Spotify::check();
+			std::quick_exit(0);
 		}
 		else if (is_in(argument, "-lc", "--low-color")) {
 			Global::arg_low_color = true;
@@ -152,7 +157,7 @@ void term_resize(bool force) {
 	}
 	else return;
 
-	static const array<string, 4> all_boxes = {"cpu", "mem", "net", "proc"};
+	static const array<string, 5> all_boxes = {"cpu", "mem", "net", "proc", "spotify"};
 	Global::resized = true;
 	if (Runner::active) Runner::stop();
 	Term::refresh();
@@ -177,7 +182,7 @@ void term_resize(bool force) {
 				auto key = Input::get();
 				if (key == "q")
 					clean_quit(0);
-				else if (is_in(key, "1", "2", "3", "4")) {
+				else if (is_in(key, "1", "2", "3", "4", "5")) {
 					Config::current_preset = -1;
 					Config::toggle_box(all_boxes.at(std::stoi(key) - 1));
 					boxes = Config::getS("shown_boxes");
@@ -407,6 +412,16 @@ namespace Runner {
 						throw std::runtime_error("Proc:: -> " + (string)e.what());
 					}
 				}
+
+				//? SPOTIFY
+				if (v_contains(conf.boxes, "spotify")) {
+					try {
+						if (not pause_output) output += Spotify::draw(conf.force_redraw);
+					}
+					catch (const std::exception& e) {
+						throw std::runtime_error("Spotify:: -> " + (string)e.what());
+					}
+				}
 			}
 			catch (const std::exception& e) {
 				Global::exit_error_msg = "Exception in runner thread -> " + (string)e.what();
@@ -436,8 +451,9 @@ namespace Runner {
 						+ Mv::to(y+9, x) + Theme::c("hi_fg") + "2" + Theme::c("main_fg") + " | Show MEM box"
 						+ Mv::to(y+10, x) + Theme::c("hi_fg") + "3" + Theme::c("main_fg") + " | Show NET box"
 						+ Mv::to(y+11, x) + Theme::c("hi_fg") + "4" + Theme::c("main_fg") + " | Show PROC box"
-						+ Mv::to(y+12, x-2) + Theme::c("hi_fg") + "esc" + Theme::c("main_fg") + " | Show menu"
-						+ Mv::to(y+13, x) + Theme::c("hi_fg") + "q" + Theme::c("main_fg") + " | Quit";
+						+ Mv::to(y+12, x) + Theme::c("hi_fg") + "5" + Theme::c("main_fg") + " | Show Spotify box"
+						+ Mv::to(y+13, x-2) + Theme::c("hi_fg") + "esc" + Theme::c("main_fg") + " | Show menu"
+						+ Mv::to(y+14, x) + Theme::c("hi_fg") + "q" + Theme::c("main_fg") + " | Quit";
 				}
 				output += empty_bg;
 			}
@@ -543,7 +559,10 @@ int main(int argc, char **argv) {
 	wchar_t self_path[FILENAME_MAX] = { 0 };
 	GetModuleFileNameW(nullptr, self_path, FILENAME_MAX);
 
-	Config::conf_dir = fs::path(self_path).remove_filename();
+	//? winget can start the program through a link in another folder, themes and config are next to the real file
+	std::error_code path_error;
+	auto real_path = fs::canonical(self_path, path_error);
+	Config::conf_dir = (path_error ? fs::path(self_path) : real_path).remove_filename();
 	Config::conf_file = Config::conf_dir / "btop.conf";
 	Logger::logfile = Config::conf_dir / "btop.log";
 	Theme::theme_dir = Config::conf_dir / "themes";
@@ -632,13 +651,16 @@ int main(int argc, char **argv) {
 	Draw::calcSizes();
 
 	//? Print out box outlines
-	cout << Term::sync_start << Cpu::box << Mem::box << Net::box << Proc::box << Term::sync_end << flush;
+	cout << Term::sync_start << Cpu::box << Mem::box << Net::box << Proc::box << Spotify::box << Term::sync_end << flush;
 
 
 	//? ------------------------------------------------ MAIN LOOP ----------------------------------------------------
 
 	uint64_t update_ms = Config::getI("update_ms");
 	auto future_time = time_ms();
+	//? The spotify box is redrawn more often than <update_ms> to keep the play time and lyrics in sync
+	constexpr uint64_t spotify_ms = 250;
+	uint64_t spotify_time = 0;
 
 	try {
 		while (not true not_eq not false) {
@@ -669,6 +691,11 @@ int main(int argc, char **argv) {
 				Runner::run("all");
 				update_ms = Config::getI("update_ms");
 				future_time = time_ms() + update_ms;
+				spotify_time = time_ms() + spotify_ms;
+			}
+			else if (Spotify::shown and time_ms() >= spotify_time and not Menu::active and not Runner::active and not Global::resized) {
+				Runner::run("spotify", true);
+				spotify_time = time_ms() + spotify_ms;
 			}
 
 			//? Loop over input polling and input action processing
@@ -683,14 +710,14 @@ int main(int argc, char **argv) {
 					future_time = current_time;
 
 				//? Poll for input and process any input detected
-				else if (Input::poll(min((uint64_t)1000, future_time - current_time))) {
+				else if (Input::poll(min(Spotify::shown ? spotify_ms : (uint64_t)1000, future_time - current_time))) {
 					if (not Runner::active) Config::unlock();
 
 					if (Menu::active) Menu::process(Input::get());
 					else Input::process(Input::get());
 				}
 
-				//? Break the loop at 1000ms intervals or if input polling was interrupted
+				//? Break the loop at 1000ms intervals (250ms with spotify box shown) or if input polling was interrupted
 				else break;
 
 			}
